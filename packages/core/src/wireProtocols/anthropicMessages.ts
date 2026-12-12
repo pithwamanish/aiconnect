@@ -44,13 +44,18 @@ interface WireTool {
   input_schema?: JsonSchema;
 }
 
+interface OutputFormat {
+  type: string;
+  schema?: JsonSchema;
+}
+
 interface MessagesBody {
   system?: string | WireBlock[];
   messages?: WireMessage[];
   tools?: WireTool[];
   tool_choice?: { type: string; name?: string };
-  output_config?: { format?: { type: string; schema?: JsonSchema } };
-  output_format?: { type: string; schema?: JsonSchema };
+  output_config?: { format?: OutputFormat | null };
+  output_format?: OutputFormat | null;
   max_tokens?: number;
   temperature?: number;
   top_p?: number;
@@ -183,9 +188,13 @@ function readToolChoice(choice: MessagesBody['tool_choice']): ToolChoice | undef
   return TOOL_CHOICES[choice.type];
 }
 
-function readFormat(format?: { type: string; schema?: JsonSchema }): ResponseFormat | undefined {
-  if (!format || format.type === 'text') {
+// Anthropic takes one output format, an answer in JSON that follows a schema, and answers 400 to any other type.
+function readFormat(format: OutputFormat | null | undefined): ResponseFormat | undefined {
+  if (!format) {
     return undefined;
+  }
+  if (format.type !== 'json_schema') {
+    throw unsupported(`the ${format.type} output format`);
   }
   return { type: 'json', schema: format.schema };
 }
